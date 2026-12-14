@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane prefHeight="620.0" prefWidth="980.0" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="cl.duoc.gestionbarberia.controller.AtencionController">
+    <top>
+        <HBox alignment="CENTER_LEFT" spacing="15.0" style="-fx-background-color: #0f172a; -fx-padding: 15;">
+            <Label style="-fx-text-fill: white; -fx-font-size: 19px; -fx-font-weight: bold;"
+                   text="Barbería - Agenda y Facturación de Atenciones"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button onAction="#abrirGestionBarberos"
+                    style="-fx-background-color: #f59e0b; -fx-text-fill: #0f172a; -fx-font-weight: bold;"
+                    text="Gestionar Barberos"/>
+        </HBox>
+    </top>
+
+    <left>
+        <VBox prefWidth="310.0" spacing="10.0" style="-fx-background-color: #f8fafc; -fx-border-color: #cbd5e1; -fx-border-width: 0 1 0 0;">
+            <padding>
+                <Insets bottom="15.0" left="18.0" right="18.0" top="15.0"/>
+            </padding>
+
+            <Label style="-fx-font-size: 15px; -fx-font-weight: bold;" text="Nueva Atención / Edición"/>
+
+            <GridPane hgap="8.0" vgap="7.0">
+                <Label text="Cliente:" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+                <TextField fx:id="txtCliente" promptText="Nombre del cliente" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+
+                <Label text="Tipo de Servicio:" GridPane.columnIndex="0" GridPane.rowIndex="2"/>
+                <ComboBox fx:id="cmbTipoServicio" onAction="#alCambiarTipoServicio" prefWidth="270.0"
+                          promptText="Seleccione servicio" GridPane.columnIndex="0" GridPane.rowIndex="3"/>
+
+                <Label text="Barbero Asignado:" GridPane.columnIndex="0" GridPane.rowIndex="4"/>
+                <ComboBox fx:id="cmbBarbero" prefWidth="270.0" promptText="Seleccione barbero"
+                          GridPane.columnIndex="0" GridPane.rowIndex="5"/>
+
+                <Label text="Fecha:" GridPane.columnIndex="0" GridPane.rowIndex="6"/>
+                <DatePicker fx:id="dpFecha" prefWidth="270.0" GridPane.columnIndex="0" GridPane.rowIndex="7"/>
+
+                <Label text="Hora (HH:mm):" GridPane.columnIndex="0" GridPane.rowIndex="8"/>
+                <TextField fx:id="txtHora" promptText="Ej: 15:30" GridPane.columnIndex="0" GridPane.rowIndex="9"/>
+
+                <Label text="Precio Base ($):" GridPane.columnIndex="0" GridPane.rowIndex="10"/>
+                <TextField fx:id="txtPrecioBase" promptText="Ej: 12000" GridPane.columnIndex="0" GridPane.rowIndex="11"/>
+            </GridPane>
+
+            <CheckBox fx:id="chkExtra" text="Servicio adicional"/>
+
+            <HBox spacing="8.0">
+                <Button onAction="#registrarAtencion" style="-fx-background-color: #16a34a; -fx-text-fill: white; -fx-font-weight: bold;"
+                        text="Registrar"/>
+                <Button onAction="#actualizarAtencion" style="-fx-background-color: #2563eb; -fx-text-fill: white;"
+                        text="Actualizar"/>
+                <Button onAction="#eliminarAtencion" style="-fx-background-color: #dc2626; -fx-text-fill: white;"
+                        text="Eliminar"/>
+            </HBox>
+
+            <HBox spacing="8.0">
+                <Button maxWidth="Infinity" onAction="#verDetalleBoleta" style="-fx-background-color: #334155; -fx-text-fill: white;"
+                        text="Ver Boleta" HBox.hgrow="ALWAYS"/>
+                <Button maxWidth="Infinity" onAction="#limpiarFormulario" text="Limpiar" HBox.hgrow="ALWAYS"/>
+            </HBox>
+        </VBox>
+    </left>
+
+    <center>
+        <VBox spacing="10.0">
+            <padding>
+                <Insets bottom="15.0" left="18.0" right="18.0" top="15.0"/>
+            </padding>
+
+            <HBox alignment="CENTER_LEFT" spacing="10.0">
+                <Label style="-fx-font-size: 15px; -fx-font-weight: bold;" text="Atenciones Agendadas"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="lblTotalRecaudado" style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #15803d;"
+                       text="Total Recaudado: $0"/>
+            </HBox>
+
+            <TableView fx:id="tblAtenciones" VBox.vgrow="ALWAYS">
+                <columns>
+                    <TableColumn fx:id="colId" prefWidth="45.0" text="ID"/>
+                    <TableColumn fx:id="colCliente" prefWidth="130.0" text="Cliente"/>
+                    <TableColumn fx:id="colServicio" prefWidth="125.0" text="Servicio"/>
+                    <TableColumn fx:id="colBarbero" prefWidth="150.0" text="Barbero"/>
+                    <TableColumn fx:id="colFecha" prefWidth="90.0" text="Fecha"/>
+                    <TableColumn fx:id="colHora" prefWidth="60.0" text="Hora"/>
+                    <TableColumn fx:id="colTotal" prefWidth="90.0" text="Total ($)"/>
+                </columns>
+            </TableView>
+        </VBox>
+    </center>
+</BorderPane>
