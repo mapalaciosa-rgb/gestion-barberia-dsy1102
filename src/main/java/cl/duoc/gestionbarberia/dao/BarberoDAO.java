@@ -7,7 +7,7 @@ import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 
-public class BarberoDAO {
+public class BarberoDAO implements IBarberoDAO {
 
     public List<Barbero> listarTodos() throws SQLException {
         List<Barbero> lista = new ArrayList<>();

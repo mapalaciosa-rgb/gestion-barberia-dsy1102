@@ -8,7 +8,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
-public class AtencionDAO {
+public class AtencionDAO implements IAtencionDAO {
 
     public List<AtencionBarberia> listarTodas() throws SQLException {
         List<AtencionBarberia> lista = new ArrayList<>();
