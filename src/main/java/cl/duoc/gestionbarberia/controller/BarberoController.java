@@ -1,5 +1,6 @@
 package cl.duoc.gestionbarberia.controller;
 
+import cl.duoc.gestionbarberia.dao.BarberoDAO;
 import cl.duoc.gestionbarberia.model.Barbero;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -11,14 +12,13 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.cell.PropertyValueFactory;
 
+import java.sql.SQLException;
+import java.sql.SQLIntegrityConstraintViolationException;
+
 public class BarberoController {
 
-    // Lista compartida en memoria mientras conectamos MySQL en el Commit 7
-    public static final ObservableList<Barbero> LISTA_BARBEROS = FXCollections.observableArrayList(
-            new Barbero(1, "Manuel Palacios", "Corte Clásico y Fade", "+56987654321"),
-            new Barbero(2, "Tomas Carrasco", "Perfilado de Barba", "+56911223344")
-    );
-    private static int contadorId = 3;
+    private final BarberoDAO barberoDAO = new BarberoDAO();
+    private final ObservableList<Barbero> listaBarberos = FXCollections.observableArrayList();
 
     @FXML
     private TextField txtNombre;
@@ -60,9 +60,9 @@ public class BarberoController {
         colEspecialidad.setCellValueFactory(new PropertyValueFactory<>("especialidad"));
         colTelefono.setCellValueFactory(new PropertyValueFactory<>("telefono"));
 
-        tblBarberos.setItems(LISTA_BARBEROS);
+        tblBarberos.setItems(listaBarberos);
+        cargarBarberosDesdeBD();
 
-        // Al hacer clic en una fila de la tabla, carga sus datos en el formulario
         tblBarberos.getSelectionModel().selectedItemProperty().addListener((obs, anterior, nuevo) -> {
             if (nuevo != null) {
                 barberoSeleccionado = nuevo;
@@ -73,19 +73,37 @@ public class BarberoController {
         });
     }
 
+    private void cargarBarberosDesdeBD() {
+        try {
+            listaBarberos.setAll(barberoDAO.listarTodos());
+        } catch (SQLException e) {
+            mostrarAlerta(Alert.AlertType.ERROR, "Error de Base de Datos",
+                    "No se pudieron cargar los barberos: " + e.getMessage());
+        }
+    }
+
     @FXML
     private void guardarBarbero() {
         if (!validarCampos()) return;
 
         Barbero nuevo = new Barbero(
-                contadorId++,
+                0,
                 txtNombre.getText().trim(),
                 cmbEspecialidad.getValue(),
                 txtTelefono.getText().trim()
         );
-        LISTA_BARBEROS.add(nuevo);
-        limpiarFormulario();
-        mostrarAlerta(Alert.AlertType.INFORMATION, "Barbero registrado", "El barbero se agregó correctamente.");
+
+        try {
+            if (barberoDAO.insertar(nuevo)) {
+                cargarBarberosDesdeBD();
+                limpiarFormulario();
+                mostrarAlerta(Alert.AlertType.INFORMATION, "Barbero registrado",
+                        "El barbero se guardó en MySQL correctamente.");
+            }
+        } catch (SQLException e) {
+            mostrarAlerta(Alert.AlertType.ERROR, "Error al guardar",
+                    "No se pudo registrar el barbero: " + e.getMessage());
+        }
     }
 
     @FXML
@@ -100,9 +118,17 @@ public class BarberoController {
         barberoSeleccionado.setEspecialidad(cmbEspecialidad.getValue());
         barberoSeleccionado.setTelefono(txtTelefono.getText().trim());
 
-        tblBarberos.refresh();
-        limpiarFormulario();
-        mostrarAlerta(Alert.AlertType.INFORMATION, "Barbero actualizado", "Los datos fueron modificados correctamente.");
+        try {
+            if (barberoDAO.actualizar(barberoSeleccionado)) {
+                cargarBarberosDesdeBD();
+                limpiarFormulario();
+                mostrarAlerta(Alert.AlertType.INFORMATION, "Barbero actualizado",
+                        "Los datos fueron modificados en MySQL correctamente.");
+            }
+        } catch (SQLException e) {
+            mostrarAlerta(Alert.AlertType.ERROR, "Error al actualizar",
+                    "No se pudo actualizar el barbero: " + e.getMessage());
+        }
     }
 
     @FXML
@@ -111,9 +137,21 @@ public class BarberoController {
             mostrarAlerta(Alert.AlertType.WARNING, "Sin selección", "Seleccione un barbero de la tabla para eliminar.");
             return;
         }
-        LISTA_BARBEROS.remove(barberoSeleccionado);
-        limpiarFormulario();
-        mostrarAlerta(Alert.AlertType.INFORMATION, "Barbero eliminado", "El registro fue eliminado.");
+
+        try {
+            if (barberoDAO.eliminar(barberoSeleccionado.getIdBarbero())) {
+                cargarBarberosDesdeBD();
+                limpiarFormulario();
+                mostrarAlerta(Alert.AlertType.INFORMATION, "Barbero eliminado",
+                        "El registro fue eliminado de la base de datos.");
+            }
+        } catch (SQLIntegrityConstraintViolationException e) {
+            mostrarAlerta(Alert.AlertType.WARNING, "Operación no permitida",
+                    "No se puede eliminar el barbero porque tiene atenciones registradas.");
+        } catch (SQLException e) {
+            mostrarAlerta(Alert.AlertType.ERROR, "Error al eliminar",
+                    "No se pudo eliminar el barbero: " + e.getMessage());
+        }
     }
 
     @FXML

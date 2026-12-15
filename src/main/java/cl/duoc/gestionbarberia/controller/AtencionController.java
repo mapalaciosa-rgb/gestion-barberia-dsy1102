@@ -1,6 +1,8 @@
 package cl.duoc.gestionbarberia.controller;
 
 import cl.duoc.gestionbarberia.HelloApplication;
+import cl.duoc.gestionbarberia.dao.AtencionDAO;
+import cl.duoc.gestionbarberia.dao.BarberoDAO;
 import cl.duoc.gestionbarberia.model.AtencionBarberia;
 import cl.duoc.gestionbarberia.model.Barba;
 import cl.duoc.gestionbarberia.model.Barbero;
@@ -26,12 +28,15 @@ import javafx.stage.Modality;
 import javafx.stage.Stage;
 
 import java.io.IOException;
+import java.sql.SQLException;
 import java.time.LocalDate;
 
 public class AtencionController {
 
-    private static final ObservableList<AtencionBarberia> LISTA_ATENCIONES = FXCollections.observableArrayList();
-    private static int contadorId = 1;
+    private final AtencionDAO atencionDAO = new AtencionDAO();
+    private final BarberoDAO barberoDAO = new BarberoDAO();
+    private final ObservableList<AtencionBarberia> listaAtenciones = FXCollections.observableArrayList();
+    private final ObservableList<Barbero> listaBarberos = FXCollections.observableArrayList();
 
     @FXML
     private TextField txtCliente;
@@ -91,7 +96,7 @@ public class AtencionController {
                 "Servicio Completo"
         ));
 
-        cmbBarbero.setItems(BarberoController.LISTA_BARBEROS);
+        cmbBarbero.setItems(listaBarberos);
         dpFecha.setValue(LocalDate.now());
 
         colId.setCellValueFactory(new PropertyValueFactory<>("idAtencion"));
@@ -102,15 +107,10 @@ public class AtencionController {
         colHora.setCellValueFactory(new PropertyValueFactory<>("hora"));
         colTotal.setCellValueFactory(cell -> new SimpleDoubleProperty(cell.getValue().calcularTotal()));
 
-        if (LISTA_ATENCIONES.isEmpty() && BarberoController.LISTA_BARBEROS.size() >= 2) {
-            LISTA_ATENCIONES.add(new CorteCabello(contadorId++, "Diego Muñoz", LocalDate.now(), "11:00", 12000,
-                    BarberoController.LISTA_BARBEROS.get(0), true));
-            LISTA_ATENCIONES.add(new Barba(contadorId++, "Felipe Araya", LocalDate.now(), "12:30", 9000,
-                    BarberoController.LISTA_BARBEROS.get(1), true));
-        }
+        tblAtenciones.setItems(listaAtenciones);
 
-        tblAtenciones.setItems(LISTA_ATENCIONES);
-        actualizarTotalRecaudado();
+        cargarBarberosDesdeBD();
+        cargarAtencionesDesdeBD();
 
         tblAtenciones.getSelectionModel().selectedItemProperty().addListener((obs, ant, nuevo) -> {
             if (nuevo != null) {
@@ -118,6 +118,25 @@ public class AtencionController {
                 cargarFormulario(nuevo);
             }
         });
+    }
+
+    private void cargarBarberosDesdeBD() {
+        try {
+            listaBarberos.setAll(barberoDAO.listarTodos());
+        } catch (SQLException e) {
+            mostrarAlerta(Alert.AlertType.ERROR, "Error de Base de Datos",
+                    "No se pudieron cargar los barberos: " + e.getMessage());
+        }
+    }
+
+    private void cargarAtencionesDesdeBD() {
+        try {
+            listaAtenciones.setAll(atencionDAO.listarTodas());
+            actualizarTotalRecaudado();
+        } catch (SQLException e) {
+            mostrarAlerta(Alert.AlertType.ERROR, "Error de Base de Datos",
+                    "No se pudieron cargar las atenciones: " + e.getMessage());
+        }
     }
 
     @FXML
@@ -145,14 +164,19 @@ public class AtencionController {
 
     @FXML
     private void registrarAtencion() {
-        AtencionBarberia nueva = construirAtencionDesdeFormulario(contadorId);
+        AtencionBarberia nueva = construirAtencionDesdeFormulario(0);
         if (nueva == null) return;
 
-        contadorId++;
-        LISTA_ATENCIONES.add(nueva);
-        actualizarTotalRecaudado();
-        limpiarFormulario();
-        mostrarAlerta(Alert.AlertType.INFORMATION, "Atención registrada", nueva.obtenerDetalleBoleta());
+        try {
+            if (atencionDAO.insertar(nueva)) {
+                cargarAtencionesDesdeBD();
+                limpiarFormulario();
+                mostrarAlerta(Alert.AlertType.INFORMATION, "Atención registrada", nueva.obtenerDetalleBoleta());
+            }
+        } catch (SQLException e) {
+            mostrarAlerta(Alert.AlertType.ERROR, "Error al registrar",
+                    "No se pudo guardar la atención en MySQL: " + e.getMessage());
+        }
     }
 
     @FXML
@@ -164,11 +188,17 @@ public class AtencionController {
         AtencionBarberia actualizada = construirAtencionDesdeFormulario(atencionSeleccionada.getIdAtencion());
         if (actualizada == null) return;
 
-        int indice = LISTA_ATENCIONES.indexOf(atencionSeleccionada);
-        LISTA_ATENCIONES.set(indice, actualizada);
-        actualizarTotalRecaudado();
-        limpiarFormulario();
-        mostrarAlerta(Alert.AlertType.INFORMATION, "Atención actualizada", "El registro fue actualizado correctamente.");
+        try {
+            if (atencionDAO.actualizar(actualizada)) {
+                cargarAtencionesDesdeBD();
+                limpiarFormulario();
+                mostrarAlerta(Alert.AlertType.INFORMATION, "Atención actualizada",
+                        "El registro fue actualizado en MySQL correctamente.");
+            }
+        } catch (SQLException e) {
+            mostrarAlerta(Alert.AlertType.ERROR, "Error al actualizar",
+                    "No se pudo actualizar la atención: " + e.getMessage());
+        }
     }
 
     @FXML
@@ -177,9 +207,18 @@ public class AtencionController {
             mostrarAlerta(Alert.AlertType.WARNING, "Sin selección", "Seleccione una atención de la tabla para eliminar.");
             return;
         }
-        LISTA_ATENCIONES.remove(atencionSeleccionada);
-        actualizarTotalRecaudado();
-        limpiarFormulario();
+
+        try {
+            if (atencionDAO.eliminar(atencionSeleccionada.getIdAtencion())) {
+                cargarAtencionesDesdeBD();
+                limpiarFormulario();
+                mostrarAlerta(Alert.AlertType.INFORMATION, "Atención eliminada",
+                        "El registro fue eliminado de la base de datos.");
+            }
+        } catch (SQLException e) {
+            mostrarAlerta(Alert.AlertType.ERROR, "Error al eliminar",
+                    "No se pudo eliminar la atención: " + e.getMessage());
+        }
     }
 
     @FXML
@@ -203,7 +242,8 @@ public class AtencionController {
             stage.initModality(Modality.APPLICATION_MODAL);
             stage.setScene(new Scene(loader.load(), 780, 520));
             stage.showAndWait();
-            cmbBarbero.setItems(BarberoController.LISTA_BARBEROS);
+            cargarBarberosDesdeBD();
+            cargarAtencionesDesdeBD();
         } catch (IOException e) {
             mostrarAlerta(Alert.AlertType.ERROR, "Error", "No se pudo abrir la ventana de barberos: " + e.getMessage());
         }
@@ -265,7 +305,14 @@ public class AtencionController {
         txtCliente.setText(atencion.getNombreCliente());
         cmbTipoServicio.setValue(atencion.getTipoServicio());
         alCambiarTipoServicio();
-        cmbBarbero.setValue(atencion.getBarbero());
+
+        for (Barbero b : listaBarberos) {
+            if (b.getIdBarbero() == atencion.getBarbero().getIdBarbero()) {
+                cmbBarbero.setValue(b);
+                break;
+            }
+        }
+
         dpFecha.setValue(atencion.getFecha());
         txtHora.setText(atencion.getHora());
         txtPrecioBase.setText(String.valueOf((int) atencion.getPrecioBase()));
@@ -281,7 +328,7 @@ public class AtencionController {
 
     private void actualizarTotalRecaudado() {
         double suma = 0;
-        for (AtencionBarberia a : LISTA_ATENCIONES) {
+        for (AtencionBarberia a : listaAtenciones) {
             suma += a.calcularTotal();
         }
         lblTotalRecaudado.setText("Total Recaudado: $" + (int) suma);
