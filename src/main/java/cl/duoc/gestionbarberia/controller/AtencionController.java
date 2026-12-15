@@ -1,17 +1,19 @@
 package cl.duoc.gestionbarberia.controller;
 
 import cl.duoc.gestionbarberia.HelloApplication;
-import cl.duoc.gestionbarberia.dao.AtencionDAO;
-import cl.duoc.gestionbarberia.dao.BarberoDAO;
 import cl.duoc.gestionbarberia.model.AtencionBarberia;
 import cl.duoc.gestionbarberia.model.Barba;
 import cl.duoc.gestionbarberia.model.Barbero;
 import cl.duoc.gestionbarberia.model.CorteCabello;
 import cl.duoc.gestionbarberia.model.ServicioCompleto;
+import cl.duoc.gestionbarberia.repository.AtencionRepository;
+import cl.duoc.gestionbarberia.repository.BarberoRepository;
 import javafx.beans.property.SimpleDoubleProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.collections.transformation.FilteredList;
+import javafx.collections.transformation.SortedList;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
@@ -33,10 +35,11 @@ import java.time.LocalDate;
 
 public class AtencionController {
 
-    private final AtencionDAO atencionDAO = new AtencionDAO();
-    private final BarberoDAO barberoDAO = new BarberoDAO();
+    private final AtencionRepository atencionRepository = new AtencionRepository();
+    private final BarberoRepository barberoRepository = new BarberoRepository();
     private final ObservableList<AtencionBarberia> listaAtenciones = FXCollections.observableArrayList();
     private final ObservableList<Barbero> listaBarberos = FXCollections.observableArrayList();
+    private FilteredList<AtencionBarberia> atencionesFiltradas;
 
     @FXML
     private TextField txtCliente;
@@ -58,6 +61,9 @@ public class AtencionController {
 
     @FXML
     private CheckBox chkExtra;
+
+    @FXML
+    private TextField txtBuscar;
 
     @FXML
     private TableView<AtencionBarberia> tblAtenciones;
@@ -107,7 +113,7 @@ public class AtencionController {
         colHora.setCellValueFactory(new PropertyValueFactory<>("hora"));
         colTotal.setCellValueFactory(cell -> new SimpleDoubleProperty(cell.getValue().calcularTotal()));
 
-        tblAtenciones.setItems(listaAtenciones);
+        configurarFiltroDinamico();
 
         cargarBarberosDesdeBD();
         cargarAtencionesDesdeBD();
@@ -120,9 +126,30 @@ public class AtencionController {
         });
     }
 
+    private void configurarFiltroDinamico() {
+        atencionesFiltradas = new FilteredList<>(listaAtenciones, p -> true);
+
+        txtBuscar.textProperty().addListener((obs, valorAnterior, textoBusqueda) -> {
+            atencionesFiltradas.setPredicate(atencion -> {
+                if (textoBusqueda == null || textoBusqueda.trim().isEmpty()) {
+                    return true;
+                }
+                String filtro = textoBusqueda.toLowerCase().trim();
+                return atencion.getNombreCliente().toLowerCase().contains(filtro)
+                        || atencion.getTipoServicio().toLowerCase().contains(filtro)
+                        || atencion.getBarbero().getNombre().toLowerCase().contains(filtro);
+            });
+            actualizarTotalRecaudado();
+        });
+
+        SortedList<AtencionBarberia> atencionesOrdenadas = new SortedList<>(atencionesFiltradas);
+        atencionesOrdenadas.comparatorProperty().bind(tblAtenciones.comparatorProperty());
+        tblAtenciones.setItems(atencionesOrdenadas);
+    }
+
     private void cargarBarberosDesdeBD() {
         try {
-            listaBarberos.setAll(barberoDAO.listarTodos());
+            listaBarberos.setAll(barberoRepository.obtenerTodos());
         } catch (SQLException e) {
             mostrarAlerta(Alert.AlertType.ERROR, "Error de Base de Datos",
                     "No se pudieron cargar los barberos: " + e.getMessage());
@@ -131,7 +158,7 @@ public class AtencionController {
 
     private void cargarAtencionesDesdeBD() {
         try {
-            listaAtenciones.setAll(atencionDAO.listarTodas());
+            listaAtenciones.setAll(atencionRepository.obtenerTodas());
             actualizarTotalRecaudado();
         } catch (SQLException e) {
             mostrarAlerta(Alert.AlertType.ERROR, "Error de Base de Datos",
@@ -168,7 +195,7 @@ public class AtencionController {
         if (nueva == null) return;
 
         try {
-            if (atencionDAO.insertar(nueva)) {
+            if (atencionRepository.registrar(nueva)) {
                 cargarAtencionesDesdeBD();
                 limpiarFormulario();
                 mostrarAlerta(Alert.AlertType.INFORMATION, "Atención registrada", nueva.obtenerDetalleBoleta());
@@ -189,7 +216,7 @@ public class AtencionController {
         if (actualizada == null) return;
 
         try {
-            if (atencionDAO.actualizar(actualizada)) {
+            if (atencionRepository.modificar(actualizada)) {
                 cargarAtencionesDesdeBD();
                 limpiarFormulario();
                 mostrarAlerta(Alert.AlertType.INFORMATION, "Atención actualizada",
@@ -209,7 +236,7 @@ public class AtencionController {
         }
 
         try {
-            if (atencionDAO.eliminar(atencionSeleccionada.getIdAtencion())) {
+            if (atencionRepository.eliminar(atencionSeleccionada.getIdAtencion())) {
                 cargarAtencionesDesdeBD();
                 limpiarFormulario();
                 mostrarAlerta(Alert.AlertType.INFORMATION, "Atención eliminada",
@@ -328,7 +355,7 @@ public class AtencionController {
 
     private void actualizarTotalRecaudado() {
         double suma = 0;
-        for (AtencionBarberia a : listaAtenciones) {
+        for (AtencionBarberia a : atencionesFiltradas) {
             suma += a.calcularTotal();
         }
         lblTotalRecaudado.setText("Total Recaudado: $" + (int) suma);

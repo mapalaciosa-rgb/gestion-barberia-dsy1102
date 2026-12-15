@@ -90,6 +90,11 @@
                        text="Total Recaudado: $0"/>
             </HBox>
 
+            <HBox alignment="CENTER_LEFT" spacing="8.0">
+                <Label text="Buscar:"/>
+                <TextField fx:id="txtBuscar" promptText="Filtrar por cliente, servicio o barbero..." HBox.hgrow="ALWAYS"/>
+            </HBox>
+
             <TableView fx:id="tblAtenciones" VBox.vgrow="ALWAYS">
                 <columns>
                     <TableColumn fx:id="colId" prefWidth="45.0" text="ID"/>

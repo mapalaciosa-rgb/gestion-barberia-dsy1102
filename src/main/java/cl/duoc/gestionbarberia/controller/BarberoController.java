@@ -1,7 +1,7 @@
 package cl.duoc.gestionbarberia.controller;
 
-import cl.duoc.gestionbarberia.dao.BarberoDAO;
 import cl.duoc.gestionbarberia.model.Barbero;
+import cl.duoc.gestionbarberia.repository.BarberoRepository;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
@@ -17,7 +17,7 @@ import java.sql.SQLIntegrityConstraintViolationException;
 
 public class BarberoController {
 
-    private final BarberoDAO barberoDAO = new BarberoDAO();
+    private final BarberoRepository barberoRepository = new BarberoRepository();
     private final ObservableList<Barbero> listaBarberos = FXCollections.observableArrayList();
 
     @FXML
@@ -75,7 +75,7 @@ public class BarberoController {
 
     private void cargarBarberosDesdeBD() {
         try {
-            listaBarberos.setAll(barberoDAO.listarTodos());
+            listaBarberos.setAll(barberoRepository.obtenerTodos());
         } catch (SQLException e) {
             mostrarAlerta(Alert.AlertType.ERROR, "Error de Base de Datos",
                     "No se pudieron cargar los barberos: " + e.getMessage());
@@ -94,7 +94,7 @@ public class BarberoController {
         );
 
         try {
-            if (barberoDAO.insertar(nuevo)) {
+            if (barberoRepository.registrar(nuevo)) {
                 cargarBarberosDesdeBD();
                 limpiarFormulario();
                 mostrarAlerta(Alert.AlertType.INFORMATION, "Barbero registrado",
@@ -119,7 +119,7 @@ public class BarberoController {
         barberoSeleccionado.setTelefono(txtTelefono.getText().trim());
 
         try {
-            if (barberoDAO.actualizar(barberoSeleccionado)) {
+            if (barberoRepository.modificar(barberoSeleccionado)) {
                 cargarBarberosDesdeBD();
                 limpiarFormulario();
                 mostrarAlerta(Alert.AlertType.INFORMATION, "Barbero actualizado",
@@ -139,7 +139,7 @@ public class BarberoController {
         }
 
         try {
-            if (barberoDAO.eliminar(barberoSeleccionado.getIdBarbero())) {
+            if (barberoRepository.eliminar(barberoSeleccionado.getIdBarbero())) {
                 cargarBarberosDesdeBD();
                 limpiarFormulario();
                 mostrarAlerta(Alert.AlertType.INFORMATION, "Barbero eliminado",
